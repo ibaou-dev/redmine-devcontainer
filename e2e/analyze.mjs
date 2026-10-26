@@ -4,69 +4,76 @@ const r = JSON.parse(fs.readFileSync('./out/report.json', 'utf8'));
 
 const all = [];
 for (const [sid, st] of Object.entries(r.stacks))
-  for (const [theme, th] of Object.entries(st.themes))
-    for (const x of th.results) all.push({ sid, theme, ...x });
+  for (const [vp, v] of Object.entries(st.viewports))
+    for (const [theme, th] of Object.entries(v.themes))
+      for (const x of th.results) all.push({ sid, vp, theme, ...x });
 
-const n = all.length;
-console.log(`\n=== SWEEP: ${n} page-loads, authenticated=${r.authenticated} ===`);
+console.log(`\n=== SWEEP: ${all.length} page-loads, authenticated=${r.authenticated} ===`);
 for (const [sid, st] of Object.entries(r.stacks))
-  for (const [t, th] of Object.entries(st.themes))
-    console.log(`    ${sid}/${t} loggedIn=${th.loggedIn} pages=${th.results.length}`);
+  for (const [vp, v] of Object.entries(st.viewports))
+    for (const [t, th] of Object.entries(v.themes))
+      console.log(`    ${sid}/${vp}/${t}  ${v.width}x${v.height}  loggedIn=${th.loggedIn} pages=${th.results.length}`);
 
 // ── 1. hard failures ──────────────────────────────────────────────────────
 const failed = all.filter(x => x.error || (x.status && x.status >= 400));
-const redirected = all.filter(x => x.redirectedToLogin);
-console.log(`\n--- hard failures: ${failed.length} | redirected to login: ${redirected.length}`);
-for (const x of failed.slice(0, 12)) console.log(`    ${x.sid}/${x.theme}/${x.id} status=${x.status} ${(x.error || '').slice(0, 90)}`);
-if (redirected.length) {
-  const ids = [...new Set(redirected.map(x => x.id))];
-  console.log(`    redirected page ids: ${ids.join(', ')}`);
+console.log(`\n--- hard failures: ${failed.length} | redirected to login: ${all.filter(x => x.redirectedToLogin).length}`);
+for (const x of failed.slice(0, 10))
+  console.log(`    ${x.sid}/${x.vp}/${x.theme}/${x.id} status=${x.status} ${(x.error || '').split('\n')[0].slice(0, 80)}`);
+
+// ── 2. did the theme's JS layer run, per viewport ─────────────────────────
+console.log(`\n--- viewport class applied (proves initViewportClasses ran)`);
+const expected = { desktop: 'desktop', tablet: 'tablet', mobile: 'mobile' };
+for (const vp of [...new Set(all.map(x => x.vp))]) {
+  const rows = all.filter(x => x.vp === vp);
+  const wrong = rows.filter(x => x.viewportClass !== expected[vp]);
+  console.log(`    ${vp.padEnd(8)} correct=${rows.length - wrong.length}/${rows.length}  unifiedBar=${rows.filter(x => x.unifiedBar).length}  themeToggle=${rows.filter(x => x.themeToggle).length}  flyout=${rows.filter(x => x.flyoutMenu).length}`);
+  if (wrong.length) console.log(`        wrong on: ${[...new Set(wrong.map(x => `${x.sid}/${x.theme}/${x.id}=${x.viewportClass}`))].slice(0, 4).join(', ')}`);
 }
 
-// ── 2. JS errors, grouped by message ──────────────────────────────────────
+// ── 3. JS errors, grouped by message ──────────────────────────────────────
 const byErr = new Map();
 for (const x of all) for (const e of x.consoleErrors) {
-  const key = e.split('\n')[0].slice(0, 120);
-  if (!byErr.has(key)) byErr.set(key, []);
-  byErr.get(key).push(`${x.sid}/${x.theme}/${x.id}`);
+  const k = e.split('\n')[0].slice(0, 110);
+  if (!byErr.has(k)) byErr.set(k, []);
+  byErr.get(k).push(`${x.sid}/${x.vp}/${x.theme}/${x.id}`);
 }
 console.log(`\n--- JS errors: ${byErr.size} distinct`);
 for (const [msg, where] of byErr) console.log(`    [${where.length}x] ${msg}\n        e.g. ${where.slice(0, 3).join(', ')}`);
 
-// ── 3. dark-mode light-surface leaks, grouped by selector ─────────────────
+// ── 4. dark-mode leaks, grouped by selector ───────────────────────────────
 const bySel = new Map();
 for (const x of all.filter(x => x.theme === 'dark'))
   for (const l of (x.leaks || [])) {
-    const key = `${l.sel}  ${l.bg}`;
-    if (!bySel.has(key)) bySel.set(key, new Set());
-    bySel.get(key).add(`${x.sid}/${x.id}`);
+    const k = `${l.sel}  ${l.bg}`;
+    if (!bySel.has(k)) bySel.set(k, { pages: new Set(), vps: new Set(), stacks: new Set() });
+    const e = bySel.get(k);
+    e.pages.add(x.id); e.vps.add(x.vp); e.stacks.add(x.sid);
   }
 console.log(`\n--- dark-mode leaks: ${bySel.size} distinct selectors`);
-for (const [sel, where] of [...bySel].sort((a, b) => b[1].size - a[1].size))
-  console.log(`    [${where.size} pages] ${sel}\n        e.g. ${[...where].slice(0, 4).join(', ')}`);
+for (const [sel, e] of [...bySel].sort((a, b) => b[1].pages.size - a[1].pages.size).slice(0, 25))
+  console.log(`    [${e.pages.size} pages | ${[...e.vps].join('+')} | ${[...e.stacks].join('+')}] ${sel}\n        e.g. ${[...e.pages].slice(0, 4).join(', ')}`);
 
-// ── 4. structural drift 6.1 vs 7.0 ────────────────────────────────────────
-console.log(`\n--- structural drift (6.1 vs 7.0, same page+theme)`);
+// ── 5. structural drift 6.1 vs 7.0 within the same viewport+theme ─────────
+console.log(`\n--- structural drift (6.1 vs 7.0, same page+viewport+theme)`);
 let drift = 0;
-for (const theme of ['light', 'dark']) {
-  const a = all.filter(x => x.sid === 'r61' && x.theme === theme);
-  for (const x of a) {
-    const y = all.find(z => z.sid === 'r70' && z.theme === theme && z.id === x.id);
-    if (!y) continue;
-    const d = [];
-    if (x.unifiedBar !== y.unifiedBar) d.push(`unifiedBar ${x.unifiedBar}->${y.unifiedBar}`);
-    if (x.themeToggle !== y.themeToggle) d.push(`toggle ${x.themeToggle}->${y.themeToggle}`);
-    if (x.navLinks !== y.navLinks) d.push(`navLinks ${x.navLinks}->${y.navLinks}`);
-    if (x.horizontalOverflow !== y.horizontalOverflow) d.push(`hOverflow ${x.horizontalOverflow}->${y.horizontalOverflow}`);
-    if (x.hasPrismTheme !== y.hasPrismTheme) d.push(`prismTheme ${x.hasPrismTheme}->${y.hasPrismTheme}`);
-    if (d.length) { drift++; console.log(`    ${theme}/${x.id}: ${d.join(', ')}`); }
-  }
+for (const x of all.filter(x => x.sid === 'r61')) {
+  const y = all.find(z => z.sid === 'r70' && z.vp === x.vp && z.theme === x.theme && z.id === x.id);
+  if (!y) continue;
+  const d = [];
+  for (const k of ['unifiedBar', 'themeToggle', 'navLinks', 'horizontalOverflow', 'hasPrismTheme', 'viewportClass', 'flyoutMenu'])
+    if (x[k] !== y[k]) d.push(`${k} ${x[k]}->${y[k]}`);
+  if (d.length) { drift++; console.log(`    ${x.vp}/${x.theme}/${x.id}: ${d.join(', ')}`); }
 }
-if (!drift) console.log('    none — 6.1 and 7.0 render structurally identically on every page');
+if (!drift) console.log('    none — 6.1 and 7.0 render structurally identically everywhere');
 
-// ── 5. horizontal overflow (layout breakage) ──────────────────────────────
+// ── 6. horizontal overflow — the classic mobile failure ───────────────────
 const ovf = all.filter(x => x.horizontalOverflow);
 console.log(`\n--- horizontal overflow: ${ovf.length} page-loads`);
-for (const x of [...new Set(ovf.map(x => `${x.sid}/${x.theme}/${x.id} (${x.scrollWidth}px)`))].slice(0, 12))
-  console.log(`    ${x}`);
+const ovfBy = new Map();
+for (const x of ovf) {
+  const k = `${x.vp}/${x.id}`;
+  if (!ovfBy.has(k)) ovfBy.set(k, new Set());
+  ovfBy.get(k).add(`${x.sid}/${x.theme} ${x.scrollWidth}px`);
+}
+for (const [k, v] of [...ovfBy].slice(0, 25)) console.log(`    ${k}: ${[...v].join(', ')}`);
 console.log();

@@ -3,9 +3,24 @@
 Drives both stacks of the version matrix through a page inventory and reports what
 differs, so theme work on the Redmine 7 upgrade is measured rather than eyeballed.
 
-For each **page × {6.1.x, 7.0.x} × {light, dark}** it records console errors, a set
-of structural assertions, a screenshot, and any element whose computed background
-luminance exceeds 0.75 while `data-theme="dark"` — an unthemed light surface.
+For each **page × {6.1.x, 7.0.x} × {desktop, tablet, mobile} × {light, dark}** it
+records console errors, a set of structural assertions, a screenshot, and any element
+whose computed background luminance exceeds 0.75 while `data-theme="dark"` — an
+unthemed light surface.
+
+The three viewports are not arbitrary. The theme has three CSS regimes and a desktop
+pass proves only one of them:
+
+| Viewport | Size | Regime |
+|---|---|---|
+| `desktop` | 1600×1000 | `prism-desktop`; the unified header is built only here |
+| `tablet` | 768×1024 | `prism-tablet`, core's `<=899` rules without `<=599` |
+| `mobile` | 390×844 | `prism-mobile`, plus core's `<=599` rules |
+
+Below 900px the theme takes an entirely different code path (`initHeaderLayout`, the
+flyout menu), so `unifiedBar=false` there is correct rather than a failure. The report
+checks `viewportClass` instead: if the body class does not match the viewport, the
+theme's JS never ran.
 
 That last check is the one that earns its keep. It found a near-white gantt, white
 table rows inside `.box`, a pale activity date header, 20 near-white wiki-toolbar

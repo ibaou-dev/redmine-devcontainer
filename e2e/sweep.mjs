@@ -14,7 +14,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const OUT = path.resolve('out');
-const VIEWPORT = { width: 1600, height: 1000 };
+
+// The theme has three CSS regimes, so one desktop pass proves only a third of it:
+//   <=480  prism-mobile   (plus core's <=599 rules)
+//   <=899  prism-tablet   (600-899 exercises <=899 WITHOUT <=599)
+//   >=900  prism-desktop  (the unified header is built only here)
+const VIEWPORTS = [
+  { id: 'desktop', width: 1600, height: 1000 },
+  { id: 'tablet',  width: 768,  height: 1024 },
+  { id: 'mobile',  width: 390,  height: 844  },
+];
 
 const STACKS = [
   { id: 'r61', label: 'Redmine 6.1.5', base: 'http://localhost:4000' },
@@ -26,6 +35,7 @@ const argOf = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : nu
 const ANON_ONLY = args.includes('--anon');
 const ONLY = (argOf('--only') || '').split(',').filter(Boolean);
 const CREDS_FILE = argOf('--creds');
+const ONLY_VP = (argOf('--viewports') || '').split(',').filter(Boolean);
 
 async function loadCreds() {
   if (!CREDS_FILE) return null;
@@ -82,9 +92,15 @@ const PROBE = () => {
     }
   }
   const q = s => document.querySelector(s);
+  const bodyCls = document.body.className;
   return {
     theme,
     title: document.title,
+    // Which regime the theme actually selected. Mismatching the viewport means
+    // initViewportClasses never ran — i.e. the JS layer is dead again.
+    viewportClass: /prism-(mobile|tablet|desktop)/.exec(bodyCls)?.[1] || null,
+    flyoutMenu: !!q('.flyout-menu, .js-flyout-menu'),
+    flyoutToggle: !!q('.js-flyout-menu-toggle-button'),
     unifiedBar: !!q('#prism-unified-bar'),
     themeToggle: !!q('.prism-theme-toggle'),
     bodyClass: document.body.className,
@@ -109,11 +125,21 @@ async function run() {
   const pages = PAGES.filter(p => (ONLY.length ? ONLY.includes(p.id) : true))
                      .filter(p => (ANON_ONLY || !creds ? !p.auth : true));
 
+  const viewports = VIEWPORTS.filter(v => (ONLY_VP.length ? ONLY_VP.includes(v.id) : true));
+
   for (const stack of STACKS) {
-    report.stacks[stack.id] = { label: stack.label, base: stack.base, themes: {} };
+    report.stacks[stack.id] = { label: stack.label, base: stack.base, viewports: {} };
+
+   for (const vp of viewports) {
+    report.stacks[stack.id].viewports[vp.id] = { width: vp.width, height: vp.height, themes: {} };
 
     for (const theme of ['light', 'dark']) {
-      const ctx = await browser.newContext({ viewport: VIEWPORT, ignoreHTTPSErrors: true });
+      const ctx = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        isMobile: vp.id === 'mobile',
+        hasTouch: vp.id !== 'desktop',
+        ignoreHTTPSErrors: true,
+      });
       await ctx.addInitScript(t => {
         try { localStorage.setItem('prism-theme', t); } catch {}
       }, theme);
@@ -140,7 +166,7 @@ async function run() {
             loginNote = /Invalid user or password/i.test(body) ? 'rejected' : 'redirected to /login';
           }
         } catch (e) { loggedIn = false; loginNote = String(e).slice(0, 120); }
-        if (!loggedIn) console.error(`  !! ${stack.id}/${theme} LOGIN FAILED ${loginNote}`);
+        if (!loggedIn) console.error(`  !! ${stack.id}/${vp.id}/${theme} LOGIN FAILED ${loginNote}`);
       }
 
       const results = [];
@@ -160,7 +186,7 @@ async function run() {
           rec.finalPath = new URL(page.url()).pathname;
           rec.redirectedToLogin = /\/login$/.test(rec.finalPath) && p.path !== '/login';
           Object.assign(rec, await page.evaluate(PROBE));
-          const dir = path.join(OUT, stack.id, theme);
+          const dir = path.join(OUT, stack.id, vp.id, theme);
           await fs.mkdir(dir, { recursive: true });
           const shot = path.join(dir, `${p.id}.png`);
           await page.screenshot({ path: shot, fullPage: false });
@@ -171,12 +197,13 @@ async function run() {
         rec.consoleErrors = errs;
         page.off('console', onMsg); page.off('pageerror', onErr);
         results.push(rec);
-        process.stdout.write(`${stack.id}/${theme}/${p.id} ${rec.status ?? 'ERR'}${rec.consoleErrors.length ? ' JS!' : ''}${rec.leakCount ? ' leaks=' + rec.leakCount : ''}\n`);
+        process.stdout.write(`${stack.id}/${vp.id}/${theme}/${p.id} ${rec.status ?? 'ERR'}${rec.consoleErrors.length ? ' JS!' : ''}${rec.leakCount ? ' leaks=' + rec.leakCount : ''}\n`);
       }
 
-      report.stacks[stack.id].themes[theme] = { loggedIn, results };
+      report.stacks[stack.id].viewports[vp.id].themes[theme] = { loggedIn, results };
       await ctx.close();
     }
+   }
   }
 
   await browser.close();
