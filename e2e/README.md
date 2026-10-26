@@ -51,7 +51,8 @@ Narrow a run with `--only id,id` using ids from `manifest.mjs`.
   means the theme renders differently across versions — the thing the matrix exists
   to catch.
 
-Known-good baseline as of 2026-10-27: 252 page-loads, zero on every counter.
+Known-good baseline as of 2026-10-27: **756 page-loads** (63 pages x 3 viewports x 2
+Redmine versions x 2 themes), zero on every counter.
 
 ## Notes
 

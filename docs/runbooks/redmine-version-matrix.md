@@ -116,7 +116,8 @@ printf 'admin:PASSWORD' > .creds   # gitignored; most of the inventory needs a l
 npm run sweep && npm run report
 ```
 
-Known-good baseline as of 2026-10-27: 252 page-loads, zero on every counter. See
+Known-good baseline as of 2026-10-27: 756 page-loads across three viewports, zero on
+every counter. See
 `e2e/README.md` for how to read the report.
 
 ## Failure modes
