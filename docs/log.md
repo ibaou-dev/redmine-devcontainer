@@ -1,5 +1,10 @@
 # Update Log
 
+## 2026-10-26
+
+- Created `runbooks/redmine-version-matrix.md` — how to run the 6.x and 7.x stacks side by
+  side against one plugin worktree tree, added while preparing the Redmine 7.0 upgrade.
+
 ## 2026-10-25
 
 - Created `concepts/workspace-model.md` explaining why plugins attach to this workspace
