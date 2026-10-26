@@ -6,24 +6,45 @@
 #   make start        # Start local dev environment
 #   make help         # Show all commands
 
-# Load .env if it exists (provides REDMINE_PORT, COMPOSE_PROJECT_NAME, etc.)
--include .env
+# Which env file (and therefore which Redmine version) this invocation targets.
+# Default .env is the 6.x stack; .env.v7 is the 7.x stack. Every target below
+# works against either, so there is exactly one set of targets to maintain:
+#   make start              # 6.x
+#   make start ENVF=.env.v7 # 7.x   (or the v7-% shorthand: make v7-start)
+ENVF ?= .env
+
+# Load the selected env file if it exists (REDMINE_PORT, COMPOSE_PROJECT_NAME, ...)
+-include $(ENVF)
 export
 
-COMPOSE_LOCAL   := docker compose -f docker-compose.yml -f docker-compose.local.yml
-COMPOSE_TEST    := docker compose -f docker-compose.test.yml
-COMPOSE_TRAEFIK := docker compose -f docker-compose.yml
+COMPOSE         := bash scripts/compose.sh $(ENVF)
+COMPOSE_LOCAL   := $(COMPOSE) -f docker-compose.yml -f docker-compose.local.yml
+COMPOSE_TEST    := $(COMPOSE) -f docker-compose.test.yml
+COMPOSE_TRAEFIK := $(COMPOSE) -f docker-compose.yml
 
 .PHONY: help setup start start-local stop stop-local restart logs shell \
         migrate seed test start-test stop-test start-traefik stop-traefik \
         references worktree worktree-remove build lint scaffold-plugin scaffold-theme \
-        attach-plugin detach-plugin
+        attach-plugin detach-plugin matrix-status
 
 help: ## Show available commands
 	@printf '\nRedmine Development Environment\n\n'
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 	@printf '\n'
+
+# ── Version matrix ────────────────────────────────────────────────────────────
+# Shorthand: run ANY target above against the Redmine 7 stack by prefixing v7-.
+#   make v7-build   make v7-start   make v7-migrate   make v7-logs   make v7-shell
+# Both stacks share the same plugins/ worktrees, so a change is exercised on
+# both Redmine versions without copying code between checkouts.
+v7-%:
+	@$(MAKE) --no-print-directory $* ENVF=.env.v7
+
+matrix-status: ## Show both stacks side by side
+	@printf '\n%-10s %-12s %-22s %s\n' STACK VERSION PROJECT STATUS
+	@printf '%-10s %-12s %-22s %s\n' 6.x "$$(grep -hE '^REDMINE_VERSION=' .env 2>/dev/null | cut -d= -f2)" "$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | cut -d= -f2)" "$$(docker ps --filter name=$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | cut -d= -f2)-redmine --format '{{.Status}}' | head -1 || true)"
+	@printf '%-10s %-12s %-22s %s\n\n' 7.x "$$(grep -hE '^REDMINE_VERSION=' .env.v7 2>/dev/null | cut -d= -f2)" "$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env.v7 2>/dev/null | cut -d= -f2)" "$$(docker ps --filter name=$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env.v7 2>/dev/null | cut -d= -f2)-redmine --format '{{.Status}}' | head -1 || true)"
 
 # ── First-time setup ──────────────────────────────────────────────────────────
 

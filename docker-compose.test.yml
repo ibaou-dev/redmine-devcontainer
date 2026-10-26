@@ -29,7 +29,17 @@ services:
     volumes:
       - ./plugins:/usr/src/redmine/plugins
       - ./themes:/usr/src/redmine/themes
+      # redmine-theme-prism is ONE repo shipping a plugin AND a theme. Its worktree
+      # lives outside plugins/ on purpose: a source tree inside the scanned plugins
+      # directory becomes a second autoload path and double-loads the plugin's
+      # constants. Mount each half at the location Redmine expects instead.
+      - ./worktrees/redmine-theme-prism/plugin:/usr/src/redmine/plugins/redmine_prism
+      - ./worktrees/redmine-theme-prism/theme:/usr/src/redmine/themes/prism
+      # Note: Docker creates an empty root-owned plugins/redmine_prism on the host
+      # as the mount point for the nested bind above. It is inert and recreated on
+      # every 'up' — do not try to populate or remove it.
       - ./config/additional_environment.rb:/usr/src/redmine/config/additional_environment.rb
+      - ./config/configuration.yml:/usr/src/redmine/config/configuration.yml
     depends_on:
       postgres:
         condition: service_healthy
