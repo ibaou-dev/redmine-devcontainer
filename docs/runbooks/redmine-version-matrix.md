@@ -105,6 +105,20 @@ Expect `http=200` from both, the two different Redmine/Rails/Ruby triples, an **
 plugin count, and the theme present in both lists. A plugin count that differs between the
 versions is the finding the matrix exists to surface.
 
+For theme work, run the sweep in `e2e/` rather than clicking through by hand. It drives both
+stacks across the page inventory in light and dark, and reports console errors, structural
+drift between the versions, and any element rendering a light surface while dark mode is
+active:
+
+```bash
+cd e2e && npm install
+printf 'admin:PASSWORD' > .creds   # gitignored; most of the inventory needs a login
+npm run sweep && npm run report
+```
+
+Known-good baseline as of 2026-10-27: 252 page-loads, zero on every counter. See
+`e2e/README.md` for how to read the report.
+
 ## Failure modes
 
 | Symptom | Cause | Recovery |

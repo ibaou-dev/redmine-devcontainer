@@ -1,5 +1,12 @@
 # Update Log
 
+## 2026-10-27
+
+- Added `e2e/` — the cross-version theme sweep used during the Redmine 7 work, plus its
+  README. Not a bundle document, but recorded here because `runbooks/redmine-version-matrix.md`
+  now sends operators to it.
+- Updated `runbooks/redmine-version-matrix.md` with the sweep and its known-good baseline.
+
 ## 2026-10-26
 
 - Created `runbooks/redmine-version-matrix.md` — how to run the 6.x and 7.x stacks side by
