@@ -59,6 +59,10 @@ cat > "themes/$THEME_NAME/stylesheets/application.css" <<CSSEOF
  *
  * To find what CSS custom properties Redmine exposes, check:
  *   .references/redmine/app/assets/stylesheets/application.css
+ *
+ * Redmine 7.0 rebuilt the header (#top-menu is a <nav>, #loggedas is gone,
+ * .general-menu / .profile-menu wrap the links and account). Target selectors
+ * that exist on both 6.1 and 7.0, or detect the element rather than the version.
  */
 @import url("../../../stylesheets/application.css");
 

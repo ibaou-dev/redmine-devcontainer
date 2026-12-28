@@ -10,7 +10,7 @@ e2e/.env
 *.log
 .DS_Store
 .env
-# Per-version env files for the 6.x/7.x matrix (secrets; never commit)
+# Per-version env files for the version matrix (.env.v6, .env.v7) (secrets; never commit)
 .env.*
 !.env.example
 db-data/

@@ -7,10 +7,12 @@
 #   make help         # Show all commands
 
 # Which env file (and therefore which Redmine version) this invocation targets.
-# Default .env is the 6.x stack; .env.v7 is the 7.x stack. Every target below
-# works against either, so there is exactly one set of targets to maintain:
-#   make start              # 6.x
-#   make start ENVF=.env.v7 # 7.x   (or the v7-% shorthand: make v7-start)
+# Default .env is the production stack (Redmine 7.0.2); .env.v6 is the optional
+# backward-compatibility stack on 6.1.x. Every target below works against any env
+# file, so there is exactly one set of targets to maintain:
+#   make start              # .env     (production version)
+#   make start ENVF=.env.v6 # .env.v6  (or the v6-% shorthand: make v6-start)
+# Setups that predate the switch keep working: .env on 6.1, .env.v7 on 7.0 (make v7-start).
 ENVF ?= .env
 
 # Load the selected env file if it exists (REDMINE_PORT, COMPOSE_PROJECT_NAME, ...)
@@ -34,17 +36,28 @@ help: ## Show available commands
 	@printf '\n'
 
 # ── Version matrix ────────────────────────────────────────────────────────────
-# Shorthand: run ANY target above against the Redmine 7 stack by prefixing v7-.
-#   make v7-build   make v7-start   make v7-migrate   make v7-logs   make v7-shell
-# Both stacks share the same plugins/ worktrees, so a change is exercised on
-# both Redmine versions without copying code between checkouts.
+# Shorthand: run ANY target above against a second stack by prefixing v6- or v7-.
+#   make v6-build   make v6-start   make v6-migrate   make v6-logs   make v6-shell
+# v6-% targets .env.v6 (the 6.1.x backward-compatibility stack); v7-% targets .env.v7
+# (kept for setups where .env is 6.1 and .env.v7 is 7.0). All stacks share the same
+# plugins/ worktrees, so a change is exercised on every Redmine version without
+# copying code between checkouts.
+v6-%:
+	@$(MAKE) --no-print-directory $* ENVF=.env.v6
+
 v7-%:
 	@$(MAKE) --no-print-directory $* ENVF=.env.v7
 
-matrix-status: ## Show both stacks side by side
-	@printf '\n%-10s %-12s %-22s %s\n' STACK VERSION PROJECT STATUS
-	@printf '%-10s %-12s %-22s %s\n' 6.x "$$(grep -hE '^REDMINE_VERSION=' .env 2>/dev/null | cut -d= -f2)" "$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | cut -d= -f2)" "$$(docker ps --filter name=$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env 2>/dev/null | cut -d= -f2)-redmine --format '{{.Status}}' | head -1 || true)"
-	@printf '%-10s %-12s %-22s %s\n\n' 7.x "$$(grep -hE '^REDMINE_VERSION=' .env.v7 2>/dev/null | cut -d= -f2)" "$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env.v7 2>/dev/null | cut -d= -f2)" "$$(docker ps --filter name=$$(grep -hE '^COMPOSE_PROJECT_NAME=' .env.v7 2>/dev/null | cut -d= -f2)-redmine --format '{{.Status}}' | head -1 || true)"
+matrix-status: ## Show every stack (.env, .env.v6, .env.v7) with version, project and status
+	@printf '\n%-10s %-12s %-22s %s\n' ENV VERSION PROJECT STATUS
+	@for f in .env .env.v6 .env.v7; do \
+	  [ -f "$$f" ] || continue; \
+	  proj=$$(grep -hE '^COMPOSE_PROJECT_NAME=' "$$f" | cut -d= -f2); \
+	  ver=$$(grep -hE '^REDMINE_VERSION=' "$$f" | cut -d= -f2); \
+	  st=$$(docker ps --filter "name=$$proj-redmine" --format '{{.Status}}' 2>/dev/null | head -1); \
+	  printf '%-10s %-12s %-22s %s\n' "$$f" "$${ver:-7.0.2}" "$$proj" "$${st:-stopped}"; \
+	done
+	@printf '\n'
 
 # ── First-time setup ──────────────────────────────────────────────────────────
 

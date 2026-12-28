@@ -10,10 +10,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Load REDMINE_VERSION from .env if available
-[ -f .env ] && source .env
-REDMINE_VERSION="${REDMINE_VERSION:-6.1.2}"
-
 echo ""
 echo "==================================="
 echo " Redmine Plugin Scaffolder         "
@@ -104,7 +100,7 @@ Redmine::Plugin.register :${PLUGIN_NAME} do
   version     '0.1.0'
   url         '${AUTHOR_URL}'
 
-  requires_redmine version_or_higher: '${REDMINE_VERSION}'
+  requires_redmine version_or_higher: '6.1.0'   # 6.1 and 7.0 both supported
 ${MODULE_BLOCK}${SETTINGS_BLOCK}
 end
 INITEOF
@@ -158,7 +154,8 @@ if [[ "$ADD_MIGRATION" =~ ^[Yy]$ ]]; then
   cat > "plugins/$PLUGIN_NAME/db/migrate/${TIMESTAMP}_create_${PLUGIN_NAME}_records.rb" <<MIGEOF
 class Create${PLUGIN_NAME^}Records < ActiveRecord::Migration[7.2]
   def change
-    # TODO: add your table definitions here
+    # Migration[7.2] runs on Redmine 6.1 (Rails 7.2) and 7.0 (Rails 8.1).
+    # Add your table definitions here
   end
 end
 MIGEOF

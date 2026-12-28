@@ -3,15 +3,14 @@
 # Mirrors the shape of the baked production configuration.yml so that settings we
 # rely on in production are exercised here first.
 default:
-  # Redmine 7.0 turns sudo mode ON by default (lib/redmine/configuration.rb) —
-  # 6.1 had no such default. Sudo mode re-prompts for the account password before
-  # administrative actions, and User#check_password? compares against the LOCAL
-  # password hash for any user without an auth_source.
+  # Sudo mode is OFF unless this key is true: lib/redmine/sudo_mode.rb reads
+  # Redmine::Configuration['sudo_mode'], and the shipped configuration.yml.example
+  # has it commented out (#sudo_mode: true) in 6.1 and in 7.0. Production does not
+  # set the key, so `false` here behaves exactly like production.
   #
-  # That is an admin-lockout risk wherever users are provisioned through OAuth /
-  # Keycloak: they hold a random local password they have never seen, so they can
-  # never satisfy the prompt. redmine_oauth >= 4.2.1 fixes the plugin side
-  # (upstream #95), but turning the default off is the deployment-side control.
+  # Keep it off while testing OAuth / Keycloak provisioning: sudo mode re-prompts
+  # for the account password, and User#check_password? compares the LOCAL hash,
+  # which an OAuth-provisioned user has never seen.
   #
-  # Set to true to deliberately exercise the 7.0 default behaviour.
+  # Set to true to deliberately exercise sudo mode.
   sudo_mode: false

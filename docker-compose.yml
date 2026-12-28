@@ -3,9 +3,9 @@ services:
     build:
       context: .
       args:
-        REDMINE_VERSION: ${REDMINE_VERSION:-6.1.2}
+        REDMINE_VERSION: ${REDMINE_VERSION:-7.0.2}
     # Note: 'image' name here acts as a tag for your custom build
-    image: redmine-dev:${REDMINE_VERSION:-6.1.2}
+    image: redmine-dev:${REDMINE_VERSION:-7.0.2}
     ports:
       - "${REDMINE_PORT:-4000}:3000"
     environment:
@@ -68,7 +68,7 @@ services:
       devlocal-net:
 
   postgres:
-    image: postgres:14
+    image: postgres:${POSTGRES_VERSION:-17}
     environment:
       POSTGRES_DB: redmine
       POSTGRES_USER: redmine
