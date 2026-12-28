@@ -9,7 +9,7 @@ tags:
   - "release"
 generated:
   by: "agent:claude-code/claude-opus-5"
-  at: "2026-10-25T14:47:05Z"
+  at: "2026-12-29T09:00:00Z"
 ---
 
 # Plugin CI/CD
@@ -18,6 +18,10 @@ generated:
 
 Give a Redmine plugin a pipeline that runs anywhere: build a test image, test it, analyse
 it, gate it, and publish a release on tag.
+
+CI runs against the **production Redmine version (7.0.2)**. To check backward compatibility,
+build the same pipeline with `REDMINE_VERSION=6.1.x` (a build argument and an environment
+variable in the reference files); it is optional, not the default.
 
 The configuration lives **in the plugin's repository**, not here. A plugin whose build
 depends on this workspace cannot be built by CI or by anyone else — the reasoning is in
@@ -61,7 +65,8 @@ push branch → build image → test → rubocop → SonarQube branch/PR analysi
     └── release.sh              # publish the tarball on tag builds
 ```
 
-A worked reference implementation lives in the `redmine_git_mirror` plugin. Copy its `ci/`,
+A worked reference implementation is the `redmine_cicd` plugin (`ibaou/redmine-cicd`), green on
+Redmine 7.0.2 with a SonarQube quality gate. Copy its `ci/`,
 `Jenkinsfile`, `docker-compose.ci.yml` and `sonar-project.properties`, then substitute your
 plugin id, repository and SonarQube `projectKey`.
 
@@ -70,9 +75,23 @@ plugin id, repository and SonarQube `projectKey`.
 1. Set `sonar.projectKey`, the plugin id in the Dockerfile `COPY` and the test `NAME=`,
    and the repository in `release.sh`.
 2. Create a multibranch pipeline against the plugin repo with **branch, PR and tag**
-   discovery enabled.
+   discovery enabled, **and** build strategies for each (see *Triggering builds* below).
 3. Assign a realistic quality gate (below).
 4. On a tag build, `package.sh` builds the tarball and `release.sh` publishes it.
+
+#### Triggering builds
+
+Discovery and building are separate settings. Two pieces are needed, and without both,
+branches and PRs show up in the job list but are never built:
+
+1. **A webhook from the git host to CI**, on push, branch/tag create and delete, and
+   pull-request events. Gitea to Jenkins, for example: payload URL
+   `https://<jenkins>/gitea-webhook/post`, content type JSON, events *Push*, *Create*,
+   *Delete* and *Pull Request*. Other hosts have an equivalent endpoint.
+2. **Build strategies on the multibranch source** for regular branches, change requests
+   (PRs) and tags. The tag strategy builds only tags newer than its maximum age (3 days in
+   the reference setup), so a freshly pushed release tag is built and old tags are not
+   rebuilt on every scan.
 
 ### 3. Choose a quality gate you can actually pass
 
@@ -118,6 +137,29 @@ coverage with `docker cp`, not a bind mount.
 before boot via `RUBYOPT` so files loaded at boot are tracked, and rewrite the report's
 container paths to the CI workspace. Exclude `db/migrate/**` and `config/**`.
 
+**`Could not find gems matching 'pg (~> 1.6.2)' valid for all resolution platforms`.** On
+Redmine 7 (Ruby 4 / Bundler 4) the test run fails when `ci/run-tests.sh` writes a
+postgresql `config/database.yml` after the image was built without one: Redmine's Gemfile
+picks the database gem from `database.yml`, its `Gemfile.lock` lists no plain `x86_64-linux`
+platform, and Bundler 4 refuses to re-resolve. Declare the adapter **before** `bundle install`
+in `ci/Dockerfile`, so `pg` resolves at build time, and copy the plugin **after** the bundle
+layer so the slow layer stays cached:
+
+```dockerfile
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential libpq-dev git \
+    && printf 'test:\n  adapter: postgresql\n' > config/database.yml \
+    && bundle config unset --local without \
+    && bundle config unset --global without \
+    && bundle install \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . /usr/src/redmine/plugins/<plugin_id>/
+```
+
+`run-tests.sh` rewrites `database.yml` with the same adapter, so the bundle stays valid
+with no network at test time.
+
 **Helper scripts fail on an agent with no python3.** Keep them pure shell; parse JSON with
 `grep` and `sed`.
 
@@ -125,8 +167,10 @@ container paths to the CI workspace. Exclude `db/migrate/**` and `config/**`.
 job, so `ci-${BUILD_NUMBER}` is not unique. Derive it from the job name too, e.g.
 `${JOB_NAME//[^a-z0-9]/-}-${BUILD_NUMBER}`.
 
-**A new tag is discovered but never built.** Most multibranch setups do not auto-build
-newly pushed tags. Trigger the tag build, or accept that releases are cut on demand.
+**Branches, PRs or tags are discovered but never built.** Discovery is not a build trigger.
+Add the git-host webhook and the multibranch build strategies for branches, change requests
+and tags (*Triggering builds* above). A tag is built only if it is newer than the tag
+strategy's maximum age; an older tag needs a manual build.
 
 **A release re-ships old bugs.** `main` had drifted from the release tags. Keep `main` the
 source of truth and tag from it.

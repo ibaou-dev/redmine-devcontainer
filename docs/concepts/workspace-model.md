@@ -69,6 +69,9 @@ for any plugin that already exists. The procedure is in
 
 ## The dev image is not the test image
 
+The workspace tracks production: Redmine 7.0.2 (Rails 8.1, Ruby 4.0) on PostgreSQL 17, with
+6.1 as an optional second stack for backward compatibility.
+
 The image this workspace runs omits the Ruby `test` bundle group to keep the runtime lean.
 That is a deliberate trade and it has one consequence worth stating plainly: **you cannot
 run a plugin's test suite in the dev container.** Tests need `mocha` and the rest of the

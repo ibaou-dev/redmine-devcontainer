@@ -1,5 +1,18 @@
 # Update Log
 
+## 2026-12-29
+
+- Moved the workspace default to the production stack: Redmine 7.0.2 (Rails 8.1, Ruby 4.0) on
+  PostgreSQL 17. Added `POSTGRES_VERSION` to `references/configuration.md`, including how to keep
+  an older dev volume.
+- Updated `runbooks/redmine-version-matrix.md`: default stack on 7.0.2, optional `.env.v6`
+  backward-compatibility stack, `v6-%` shorthand, existing `.env`(6.1)/`.env.v7` setups still
+  supported. Removed the false claim that Redmine 7.0 enables sudo mode by default.
+- Updated `runbooks/plugin-cicd.md`: CI on 7.0.2, the Bundler 4 `pg` resolution failure,
+  webhook plus multibranch build strategies, `redmine_cicd` as reference implementation.
+- Updated `concepts/workspace-model.md`, `runbooks/first-run-setup.md`, `references/make-targets.md`
+  and `index.md` for the new default.
+
 ## 2026-10-27
 
 - Added `e2e/` — the cross-version theme sweep, covering three viewport regimes. Recorded

@@ -15,8 +15,8 @@ reasoning: [workspace-model](docs/concepts/workspace-model.md).
 
 | | |
 |---|---|
-| Redmine | 6.x — `REDMINE_VERSION` in `.env`, default 6.1.2 |
-| Stack | Rails 7.2, Ruby 3.2+, PostgreSQL 14, Docker |
+| Redmine | 7.0.2 (production) — `REDMINE_VERSION` in `.env`; 6.1.x only as a backward-compatibility check (`.env.v6`) |
+| Stack | Rails 8.1, Ruby 4.0, PostgreSQL 17 (`POSTGRES_VERSION`), Docker |
 | Base directory in container | `/usr/src/redmine` |
 | Redmine source reference | `.references/redmine` — `make references` |
 

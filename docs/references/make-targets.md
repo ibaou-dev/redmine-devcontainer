@@ -8,7 +8,7 @@ tags:
   - "workflow"
 generated:
   by: "agent:claude-code/claude-opus-5"
-  at: "2026-10-25T14:47:05Z"
+  at: "2026-12-29T09:00:00Z"
 ---
 
 # Make targets
@@ -68,6 +68,14 @@ purpose and notes the ones with arguments.
 |---|---|---|
 | `make worktree` | `BRANCH=feature/foo [PORT=4010]` | Create a sibling worktree with its own isolated Compose stack. |
 | `make worktree-remove` | `BRANCH=feature/foo` | Remove the worktree and delete its branch. |
+
+## Version matrix
+
+| Target | Does |
+|---|---|
+| `make v6-<target>` | Run any target against `.env.v6` (the 6.1.x backward-compatibility stack). |
+| `make v7-<target>` | Run any target against `.env.v7` (kept for setups where `.env` is 6.1 and `.env.v7` is 7.0). |
+| `make matrix-status` | List `.env`, `.env.v6` and `.env.v7` (those that exist) with real version, project and status. |
 
 ## Quality
 
