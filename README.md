@@ -1,7 +1,9 @@
 # Redmine Development Environment
 
 A self-contained workspace for Redmine plugin and theme development. Clone it, run
-`make setup`, and have a working Redmine in minutes.
+`make setup`, and have a working Redmine in minutes. The default stack mirrors production:
+Redmine 7.0.2 on Rails 8.1, Ruby 4.0 and PostgreSQL 17; Redmine 6.1 is available as a second
+stack for backward-compatibility checks ([version matrix](docs/runbooks/redmine-version-matrix.md)).
 
 The unusual part: **this repository is the workspace, and your plugin is a guest.** Your
 plugin keeps its own git repository, its own branches and its own CI; it is bind-mounted

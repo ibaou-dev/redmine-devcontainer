@@ -90,6 +90,11 @@ a translation call or a database query in a module or class body. `make logs` sh
 trace. Detach the plugin (`make detach-plugin NAME=<dir>`) to confirm, then fix the
 load-time call; [agent-skills](../references/agent-skills.md) explains the rule.
 
+**PostgreSQL will not start on an existing data volume** (`database files are incompatible with
+server`). The default image is `postgres:17`; a volume created by an older major (the workspace
+used 14 before it followed production) needs `POSTGRES_VERSION=14` in `.env`, or a dump,
+volume removal and restore. See [configuration](../references/configuration.md).
+
 **`make references` is slow or fails.** It clones the full Redmine source for
 `REDMINE_VERSION`. The version must be a real `redmine:` image tag; a typo yields a clone
 of a non-existent ref.

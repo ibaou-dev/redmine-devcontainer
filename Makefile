@@ -6,23 +6,57 @@
 #   make start        # Start local dev environment
 #   make help         # Show all commands
 
-# Load .env if it exists (provides REDMINE_PORT, COMPOSE_PROJECT_NAME, etc.)
--include .env
+# Which env file (and therefore which Redmine version) this invocation targets.
+# Default .env is the production stack (Redmine 7.0.2); .env.v6 is the optional
+# backward-compatibility stack on 6.1.x. Every target below works against any env
+# file, so there is exactly one set of targets to maintain:
+#   make start              # .env     (production version)
+#   make start ENVF=.env.v6 # .env.v6  (or the v6-% shorthand: make v6-start)
+# Setups that predate the switch keep working: .env on 6.1, .env.v7 on 7.0 (make v7-start).
+ENVF ?= .env
+
+# Load the selected env file if it exists (REDMINE_PORT, COMPOSE_PROJECT_NAME, ...)
+-include $(ENVF)
 export
 
-COMPOSE_LOCAL   := docker compose -f docker-compose.yml -f docker-compose.local.yml
-COMPOSE_TEST    := docker compose -f docker-compose.test.yml
-COMPOSE_TRAEFIK := docker compose -f docker-compose.yml
+COMPOSE         := bash scripts/compose.sh $(ENVF)
+COMPOSE_LOCAL   := $(COMPOSE) -f docker-compose.yml -f docker-compose.local.yml
+COMPOSE_TEST    := $(COMPOSE) -f docker-compose.test.yml
+COMPOSE_TRAEFIK := $(COMPOSE) -f docker-compose.yml
 
 .PHONY: help setup start start-local stop stop-local restart logs shell \
         migrate seed test start-test stop-test start-traefik stop-traefik \
         references worktree worktree-remove build lint scaffold-plugin scaffold-theme \
-        attach-plugin detach-plugin
+        attach-plugin detach-plugin matrix-status
 
 help: ## Show available commands
 	@printf '\nRedmine Development Environment\n\n'
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@printf '\n'
+
+# ── Version matrix ────────────────────────────────────────────────────────────
+# Shorthand: run ANY target above against a second stack by prefixing v6- or v7-.
+#   make v6-build   make v6-start   make v6-migrate   make v6-logs   make v6-shell
+# v6-% targets .env.v6 (the 6.1.x backward-compatibility stack); v7-% targets .env.v7
+# (kept for setups where .env is 6.1 and .env.v7 is 7.0). All stacks share the same
+# plugins/ worktrees, so a change is exercised on every Redmine version without
+# copying code between checkouts.
+v6-%:
+	@$(MAKE) --no-print-directory $* ENVF=.env.v6
+
+v7-%:
+	@$(MAKE) --no-print-directory $* ENVF=.env.v7
+
+matrix-status: ## Show every stack (.env, .env.v6, .env.v7) with version, project and status
+	@printf '\n%-10s %-12s %-22s %s\n' ENV VERSION PROJECT STATUS
+	@for f in .env .env.v6 .env.v7; do \
+	  [ -f "$$f" ] || continue; \
+	  proj=$$(grep -hE '^COMPOSE_PROJECT_NAME=' "$$f" | cut -d= -f2); \
+	  ver=$$(grep -hE '^REDMINE_VERSION=' "$$f" | cut -d= -f2); \
+	  st=$$(docker ps --filter "name=$$proj-redmine" --format '{{.Status}}' 2>/dev/null | head -1); \
+	  printf '%-10s %-12s %-22s %s\n' "$$f" "$${ver:-7.0.2}" "$$proj" "$${st:-stopped}"; \
+	done
 	@printf '\n'
 
 # ── First-time setup ──────────────────────────────────────────────────────────

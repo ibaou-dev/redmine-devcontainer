@@ -1,17 +1,32 @@
 ---
 name: redmine-theme-developer
-description: Expert in Redmine 6.x theme development, focus on modern UI/UX using CSS-only overrides and theme.js enhancements.
+description: Expert in Redmine 6.1 / 7.0 theme development, focus on modern UI/UX using CSS-only overrides and theme.js enhancements.
 ---
 
 # Redmine Theme Developer Skill
 
-This skill encompasses the knowledge and best practices for developing modern, high-quality themes for Redmine 6.x.
+This skill encompasses the knowledge and best practices for developing modern, high-quality themes for Redmine 6.1 and 7.0 (production is 7.0).
 
-## 1. Redmine 6.x Environment
-- **Version:** Redmine 6.0+ (using Propshaft asset pipeline).
+## 1. Redmine 6.x / 7.x Environment
+- **Version:** Redmine 6.0+ and 7.0 (Propshaft asset pipeline on both).
 - **Theme Location:** `/themes/<theme_name>` (Note: In Redmine < 6.0, it was `public/themes/`).
 - **Live Reloading:** In dockerized environments, `themes/` is typically bind-mounted. Changes to CSS/JS are reflected immediately.
 - **Reference Code:** Use `.references/redmine` to explore default styling and templates.
+
+### Redmine 7.0 header DOM change
+7.0 rebuilt the header. Selectors that worked on 6.1 can silently match nothing:
+
+```
+6.1:  <div id="top-menu"> <ul>…</ul> <div id="account"> <div id="loggedas">
+7.0:  <nav id="top-menu"> <div class="general-menu"><div class="top-menu__links"><ul>
+        <div class="profile-menu"><div id="account" class="dropdown" data-controller="dropdown">
+      (#loggedas removed entirely)
+```
+
+`#top-menu` is now a `<nav>`, `#loggedas` no longer exists, and `#account` sits inside
+`.profile-menu` (not a direct child of `#top-menu`, so `topMenu.insertBefore(btn, account)` throws).
+Use feature detection, never version detection; query `.general-menu`/`.profile-menu` when present and
+fall back to the 6.1 structure.
 
 ## 2. Directory Structure
 A standard Redmine theme must follow this structure:
@@ -63,9 +78,9 @@ Redmine automatically loads `javascripts/theme.js` if it exists. Use it for:
 - `.references/redmine/app/assets/themes/alternate/stylesheets/application.css` — official alternate theme (good override reference)
 - `.references/redmine/app/assets/themes/classic/stylesheets/application.css` — classic theme (shows full override approach)
 
-### Propshaft Asset Pipeline (Redmine 6.x — NOT Sprockets)
+### Propshaft Asset Pipeline (Redmine 6.x and 7.x — NOT Sprockets)
 
-Redmine 6.x uses Propshaft, not Sprockets. Key differences:
+Redmine 6.x and 7.x use Propshaft, not Sprockets. Key differences:
 - **No compilation step** — CSS is served directly from `public/themes/<theme-name>/stylesheets/`
 - **No `@import` preprocessing** — use native CSS `@import url(...)` syntax only
 - **Correct base import** (count the `../` levels: `themes/<name>/stylesheets/` → `themes/<name>/` → `themes/` → `public/` → `stylesheets/`):
@@ -139,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const topMenu = document.querySelector('#top-menu ul');
   if (!topMenu) return;
 
-  // Key Redmine DOM selectors (Redmine 6.x):
+  // Key Redmine DOM selectors (Redmine 6.x; see the 7.0 header changes below):
   // #top-menu ul        — top navigation items
   // #quick-search       — search form wrapper
   // #main-menu          — project tab navigation

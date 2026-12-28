@@ -1,0 +1,36 @@
+# Build context hygiene. The Dockerfile only needs plugins/ (for PluginGemfile
+# discovery); everything else here is dev tooling, test output or local state.
+.git
+.github
+.githooks
+.vscode
+.devcontainer
+.agents
+.red
+.ruby-lsp
+.references
+sim/
+docs/
+e2e/
+tmp/
+coverage/
+node_modules/
+vendor/bundle/
+.bundle/
+db-data/
+postgres-data/
+*.log
+.env
+.env.*
+!.env.example
+.image-analysis
+.screenshots
+
+# plugins/ IS needed, but not each plugin's own dev cruft
+plugins/**/.git
+plugins/**/node_modules/
+plugins/**/coverage/
+plugins/**/dist/
+plugins/**/test/
+plugins/**/.agents/
+plugins/**/docs/

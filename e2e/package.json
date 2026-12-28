@@ -1,0 +1,12 @@
+{
+  "name": "redmine-theme-sweep",
+  "private": true,
+  "type": "module",
+  "description": "Cross-version theme QA sweep for the Redmine 6.x/7.x matrix",
+  "scripts": {
+    "sweep": "node sweep.mjs --creds .creds",
+    "sweep:anon": "node sweep.mjs --anon",
+    "report": "node analyze.mjs"
+  },
+  "dependencies": { "playwright": "1.56.1" }
+}

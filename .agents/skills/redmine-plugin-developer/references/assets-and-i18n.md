@@ -1,8 +1,8 @@
 # Assets & Internationalization
 
-## Propshaft Asset Pipeline (Redmine 6.x)
+## Propshaft Asset Pipeline (Redmine 6.x and 7.x)
 
-Redmine 6.x uses **Propshaft**, not Sprockets. This is a simpler pipeline:
+Redmine 6.x and 7.x use **Propshaft**, not Sprockets. This is a simpler pipeline:
 
 - **No compilation** — files served directly as-is
 - **No `@import` preprocessing** — use native CSS `@import url(...)` only

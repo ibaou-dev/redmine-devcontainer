@@ -1,4 +1,4 @@
-ARG REDMINE_VERSION=6.1.2
+ARG REDMINE_VERSION=7.0.2
 FROM redmine:${REDMINE_VERSION}
 
 USER root
@@ -8,12 +8,13 @@ USER root
 # but gems installed into /usr/local/bundle persist from this build step.
 COPY plugins/ /usr/src/redmine/plugins/
 
-# 1. Install build tools
+# 1. Install build tools (+ smbclient: redmine_doc_bridge reads documents from SMB shares)
 # 2. Install gems (now sees PluginGemfiles from the COPY above)
 # 3. Fix permissions for the 'redmine' user
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
+    smbclient \
     && gem cleanup psych \
     && bundle config set --local without 'test' \
     && bundle install \

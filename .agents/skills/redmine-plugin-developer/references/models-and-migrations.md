@@ -2,7 +2,7 @@
 
 ## Database Migration Conventions
 
-Redmine 6.x (Rails 7.2) uses `ActiveRecord::Migration[7.2]`:
+Redmine 6.1 (Rails 7.2) and 7.0 (Rails 8.1) both run `ActiveRecord::Migration[7.2]`, so use it for plugins supporting both (`[8.0]`/`[8.1]` only after dropping 6.1 — Rails 7.2 rejects them):
 
 ```ruby
 # db/migrate/20260101120000_create_plugin_name_things.rb
@@ -43,7 +43,7 @@ end
 - Table: `plugin_name_things` (not `things`)
 - Adding columns: `AddFieldToPluginNameThings`
 - Renaming columns: `RenameFieldInPluginNameThings`
-- Use `ActiveRecord::Migration[7.2]` (matches Redmine 6.x / Rails 7)
+- Use `ActiveRecord::Migration[7.2]` (loads on Redmine 6.1 / Rails 7.2 and 7.0 / Rails 8.1)
 
 ### Real Migration Examples from redmine_pipeline_tracker
 

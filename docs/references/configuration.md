@@ -27,7 +27,8 @@ git-ignored and never committed.
 | `TRAEFIK_HOST` | `redmine.localhost` | Routing hostname. Only read in Traefik mode. |
 | `POSTGRES_PASSWORD` | `change_me_in_production` | PostgreSQL password. |
 | `REDMINE_SECRET_KEY_BASE` | `development_secret_key_base_change_me` | Rails secret key base. |
-| `REDMINE_VERSION` | `6.1.2` | Drives **both** the base image tag and the source cloned by `make references`. Must be a real `redmine:` tag. |
+| `POSTGRES_VERSION` | `17` | PostgreSQL major, used as the `postgres:` image tag in both compose files. Production runs 17. A dev volume initialised by an older major must keep its old value (e.g. `POSTGRES_VERSION=14`) or be dumped and restored: a major bump does not start on an old data directory. |
+| `REDMINE_VERSION` | `7.0.2` | Drives **both** the base image tag and the source cloned by `make references`. Must be a real `redmine:` tag. Default is the production version; 6.1.x is the backward-compatibility check. |
 | `REDMINE_API_KEY` | unset | Only needed for the `repo-sync` service (git repository mirroring). Blank disables the changeset fetch. |
 
 > The two `change_me` defaults are for a loopback-only development stack. Change both

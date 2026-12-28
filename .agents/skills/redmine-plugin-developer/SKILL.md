@@ -1,7 +1,7 @@
 ---
 name: redmine-plugin-developer
 description: >
-  Expert Redmine 6.x plugin developer. Use whenever creating, modifying, debugging, or
+  Expert Redmine 6.1 / 7.0 plugin developer. Use whenever creating, modifying, debugging, or
   reviewing any Redmine plugin code — even for small changes. Redmine's plugin system
   has non-obvious conventions that this skill prevents you from getting wrong.
 
@@ -211,7 +211,7 @@ See `references/hooks-and-patches.md` for full patterns and monkey patching.
 
 ```ruby
 # db/migrate/20260101120000_create_my_plugin_things.rb
-# Use ActiveRecord::Migration[7.2] to match Redmine 6.x
+# Migration[7.2] runs on Redmine 6.1 (Rails 7.2) AND 7.0 (Rails 8.1)
 class CreateMyPluginThings < ActiveRecord::Migration[7.2]
   def change
     create_table :my_plugin_things do |t|
@@ -229,7 +229,31 @@ end
 - File: `YYYYMMDDHHMMSS_verb_noun.rb`
 - Class name must be **globally unique** across ALL plugins and Redmine core
 - Prefix class names with your plugin: `CreateMyPluginThings`, not `CreateThings`
-- Use `ActiveRecord::Migration[7.2]` (not 6.1) — matches what Redmine 6.x uses
+- Migration version: use `ActiveRecord::Migration[7.2]` for a plugin that supports both
+  Redmine 6.1 and 7.0. Rails 8.1 accepts older versions (Redmine 7.0.2 core itself still ships
+  282 `[4.2]` migrations), but Rails 7.2 raises `Unknown migration version "8.1"`, so `[8.0]`/`[8.1]`
+  is acceptable only once the plugin sets `requires_redmine version_or_higher: '7.0'` and drops 6.1.
+  Redmine 6.1 core uses `[7.2]` at most; 7.0 core's newest migrations use `[8.0]`/`[8.1]`.
+
+---
+
+## Redmine 7 / Rails 8 Compatibility
+
+Production runs Redmine 7.0 (Rails 8.1, Ruby 4.0). Write plugins that load on 6.1 and 7.0 from
+the same code; this is what lets a release ship to either version first.
+
+- **`model_object` DSL is gone.** `class_attribute :model_object` exists in both versions
+  (`application_controller.rb:39`), so write `self.model_object = Foo`, never `model_object Foo`
+  (the latter raises `NoMethodError` at boot on 7.0).
+- **Migrations:** `ActiveRecord::Migration[7.2]` for 6.1+7.0 plugins; `[8.x]` only after dropping 6.1.
+- **`requires_redmine`:** declare a floor (`version_or_higher:`), never an upper bound.
+- **Header DOM changed in 7.0** (`#top-menu` is a `<nav>`, `#loggedas` removed): hooks and JS must not
+  depend on those; detect the element, not the version.
+- 7.0 removed 6 helper/controller methods and 4 SVG sprite icons (`image-gif/jpeg/png/tiff`) from core;
+  none were used by the audited plugins, but diff `.references/redmine` against 6.1 before relying
+  on an unusual core helper. Core view hooks: none removed.
+- Eager-load on both stacks (`Rails.application.eager_load!`) before releasing; see
+  `docs/runbooks/redmine-version-matrix.md`.
 
 ---
 
@@ -302,7 +326,7 @@ Redmine::Plugin.register :<plugin_name> do
   description '<Description>'
   version     '0.1.0'
 
-  requires_redmine version_or_higher: '<REDMINE_VERSION>'
+  requires_redmine version_or_higher: '6.1.0'   # floor of the oldest supported Redmine; no upper bound
 
   # Project module (if requested):
   project_module :<plugin_name> do

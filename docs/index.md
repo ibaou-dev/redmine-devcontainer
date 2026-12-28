@@ -25,6 +25,8 @@ Procedures, each with its own verification and failure modes.
   with an isolated Docker stack.
 - [plugin-cicd](runbooks/plugin-cicd.md) — a pipeline that lives in the plugin's own
   repository, and the traps that cost the most time.
+- [redmine-version-matrix](runbooks/redmine-version-matrix.md) — the production version plus
+  a 6.1 backward-compatibility stack against one plugin tree, so "works on both" is proven rather than asserted.
 
 ## References
 

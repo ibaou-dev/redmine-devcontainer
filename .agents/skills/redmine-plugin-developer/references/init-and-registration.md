@@ -55,7 +55,7 @@ Redmine::Plugin.register :plugin_name do
 
   # Version constraints
   requires_redmine version_or_higher: '5.0'
-  requires_redmine version: '6.1.1'               # exact version (rare)
+  requires_redmine version: '7.0.2'               # exact version (rare)
   requires_redmine_plugin :other_plugin, version_or_higher: '1.0'
 
   # Project module — wraps permissions under a toggleable project feature
