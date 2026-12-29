@@ -50,7 +50,19 @@ async function loadCreds() {
 // ── in-page probe: structure + dark-mode light-surface leaks ───────────────
 const PROBE = () => {
   const lum = c => {
-    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c || '');
+    c = c || '';
+    // getComputedStyle returns color(srgb r g b [/ a]) for anything that went
+    // through color-mix() — which this theme uses for several tokens. Parsing
+    // only rgb()/rgba() silently skipped every one of them, so a whole class of
+    // surface was invisible to this check. Components here are already 0..1.
+    let m = /color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/.exec(c);
+    if (m) {
+      const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+      if (a < 0.5) return null;
+      const [r, g, b] = [1, 2, 3].map(i => parseFloat(m[i]));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(c);
     if (!m) return null;
     const a = m[4] === undefined ? 1 : parseFloat(m[4]);
     if (a < 0.5) return null;                       // transparent: inherits, not a leak
